@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced AI 마인드맵 - API 연동</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            width: 100%;
+            max-width: 1400px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .input-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .api-button {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .examples {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .example-btn {
+            padding: 8px 15px;
+            background: #f0f0f0;
+            color: #666;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .example-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        #mindmap {
+            background: #fafafa;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 600px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+        }
+
+        .loading {
+            text-align: center;
+            color: #999;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .node text {
+            font-size: 12px;
+        }
+
+        .node circle {
+            transition: r 0.3s;
+        }
+
+        .node:hover circle {
+            r: 4;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f8f8;
+            border-radius: 10px;
+            color: #666;
+            text-align: center;
+        }
+
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Advanced AI 마인드맵 생성기</h1>
+        
+        <div class="examples">
+            <button class="example-btn" onclick="setExample('머신러닝')">머신러닝</button>
+            <button class="example-btn" onclick="setExample('웹개발')">웹개발</button>
+            <button class="example-btn" onclick="setExample('데이터베이스')">데이터베이스</button>
+            <button class="example-btn" onclick="setExample('인공지능')">인공지능</button>
+            <button class="example-btn" onclick="setExample('클라우드 컴퓨팅')">클라우드 컴퓨팅</button>
+            <button class="example-btn" onclick="setExample('블록체인')">블록체인</button>
+            <button class="example-btn" onclick="setExample('사이버보안')">사이버보안</button>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="keyword" placeholder="마인드맵 주제를 입력하세요 (예: 머신러닝, 웹개발, 데이터베이스)" />
+            <div class="button-group">
+                <button onclick="generateMindmap()">로컬 생성</button>
+                <button class="api-button" onclick="generateFromAPI()">API로 생성</button>
+            </div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div id="mindmap">
+            <div class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>AI가 마인드맵을 생성하고 있습니다...</p>
+            </div>
+        </div>
+
+        <div class="instructions">
+            💡 노드를 클릭하면 하위 항목을 펼치거나 접을 수 있습니다 | Alt 키를 누른 상태로 클릭하면 천천히 애니메이션됩니다<br>
+            🚀 API 버튼을 누르면 서버에서 동적으로 생성된 마인드맵을 가져옵니다 (서버 실행 필요: npm start)
+        </div>
+    </div>
+
+    <script>
+        function setExample(keyword) {
+            document.getElementById('keyword').value = keyword;
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            setTimeout(() => {
+                statusDiv.className = 'status';
+            }, 3000);
+        }
+
+        async function generateFromAPI() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) {
+                alert('키워드를 입력해주세요!');
+                return;
+            }
+
+            const mindmapContainer = document.getElementById('mindmap');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div><p>서버에서 AI 마인드맵을 생성하고 있습니다...</p>';
+            
+            mindmapContainer.innerHTML = '';
+            mindmapContainer.appendChild(loadingDiv);
+
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ keyword })
+                });
+
+                if (!response.ok) {
+                    throw new Error('서버 응답 실패');
+                }
+
+                const data = await response.json();
+                
+                mindmapContainer.innerHTML = '';
+                const chart = createMindmapChart(data);
+                mindmapContainer.appendChild(chart);
+                
+                showStatus('API를 통해 마인드맵이 성공적으로 생성되었습니다!', 'success');
+            } catch (error) {
+                mindmapContainer.innerHTML = '<p style="color: red;">서버 연결에 실패했습니다. 서버가 실행 중인지 확인해주세요. (npm start)</p>';
+                showStatus('서버 연결 실패. 로컬 생성 버튼을 사용해주세요.', 'error');
+            }
+        }
+
+        async function generateMindmap() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) {
+                alert('키워드를 입력해주세요!');
+                return;
+            }
+
+            const mindmapContainer = document.getElementById('mindmap');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div><p>AI가 마인드맵을 생성하고 있습니다...</p>';
+            
+            mindmapContainer.innerHTML = '';
+            mindmapContainer.appendChild(loadingDiv);
+
+            try {
+                const data = await generateMindmapData(keyword);
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                mindmapContainer.innerHTML = '';
+                const chart = createMindmapChart(data);
+                mindmapContainer.appendChild(chart);
+                
+                showStatus('로컬에서 마인드맵이 성공적으로 생성되었습니다!', 'success');
+            } catch (error) {
+                mindmapContainer.innerHTML = '<p style="color: red;">마인드맵 생성에 실패했습니다. 다시 시도해주세요.</p>';
+                showStatus('마인드맵 생성 실패', 'error');
+            }
+        }
+
+        async function generateMindmapData(keyword) {
+            const templates = {
+                '머신러닝': {
+                    name: '머신러닝',
+                    children: [
+                        {
+                            name: '지도학습',
+                            children: [
+                                {
+                                    name: '분류',
+                                    children: [
+                                        { name: 'SVM' },
+                                        { name: '결정트리' },
+                                        { name: '랜덤포레스트' },
+                                        { name: '로지스틱 회귀' }
+                                    ]
+                                },
+                                {
+                                    name: '회귀',
+                                    children: [
+                                        { name: '선형회귀' },
+                                        { name: '다항회귀' },
+                                        { name: '릿지회귀' },
+                                        { name: '라쏘회귀' }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            name: '비지도학습',
+                            children: [
+                                {
+                                    name: '클러스터링',
+                                    children: [
+                                        { name: 'K-means' },
+                                        { name: 'DBSCAN' },
+                                        { name: '계층적 클러스터링' }
+                                    ]
+                                },
+                                {
+                                    name: '차원축소',
+                                    children: [
+                                        { name: 'PCA' },
+                                        { name: 't-SNE' },
+                                        { name: 'LDA' }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            name: '딥러닝',
+                            children: [
+                                {
+                                    name: 'CNN',
+                                    children: [
+                                        { name: '이미지 분류' },
+                                        { name: '객체 탐지' },
+                                        { name: '세그멘테이션' }
+                                    ]
+                                },
+                                {
+                                    name: 'RNN',
+                                    children: [
+                                        { name: 'LSTM' },
+                                        { name: 'GRU' },
+                                        { name: '시계열 예측' }
+                                    ]
+                                },
+                                {
+                                    name: 'Transformer',
+                                    children: [
+                                        { name: 'BERT' },
+                                        { name: 'GPT' },
+                                        { name: 'Vision Transformer' }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            name: '강화학습',
+                            children: [
+                                { name: 'Q-Learning' },
+                                { name: 'DQN' },
+                                { name: 'Policy Gradient' },
+                                { name: 'Actor-Critic' }
+                            ]
+                        }
+                    ]
+                },
+                default: {
+                    name: keyword,
+                    children: [
+                        {
+                            name: '핵심 개념',
+                            children: [
+                                { name: '기본 이론' },
+                                { name: '주요 원리' },
+                                { name: '핵심 구성요소' }
+                            ]
+                        },
+                        {
+                            name: '응용 분야',
+                            children: [
+                                { name: '실무 활용' },
+                                { name: '산업 적용' },
+                                { name: '연구 개발' }
+                            ]
+                        },
+                        {
+                            name: '기술 스택',
+                            children: [
+                                { name: '필수 도구' },
+                                { name: '프레임워크' },
+                                { name: '라이브러리' }
+                            ]
+                        },
+                        {
+                            name: '학습 경로',
+                            children: [
+                                { name: '입문 과정' },
+                                { name: '중급 과정' },
+                                { name: '고급 과정' }
+                            ]
+                        }
+                    ]
+                }
+            };
+
+            return templates[keyword] || templates.default;
+        }
+
+        function createMindmapChart(data) {
+            const width = 1200;
+            const marginTop = 20;
+            const marginRight = 120;
+            const marginBottom = 20;
+            const marginLeft = 120;
+
+            const root = d3.hierarchy(data);
+            const dx = 15;
+            const dy = (width - marginRight - marginLeft) / (1 + root.height);
+
+            const tree = d3.tree().nodeSize([dx, dy]);
+            const diagonal = d3.linkHorizontal().x(d => d.y).y(d => d.x);
+
+            const svg = d3.create("svg")
+                .attr("width", width)
+                .attr("height", dx)
+                .attr("viewBox", [-marginLeft, -marginTop, width, dx])
+                .attr("style", "max-width: 100%; height: auto; font: 12px sans-serif; user-select: none;");
+
+            const gLink = svg.append("g")
+                .attr("fill", "none")
+                .attr("stroke", "#555")
+                .attr("stroke-opacity", 0.4)
+                .attr("stroke-width", 1.5);
+
+            const gNode = svg.append("g")
+                .attr("cursor", "pointer")
+                .attr("pointer-events", "all");
+
+            function update(event, source) {
+                const duration = event?.altKey ? 2500 : 250;
+                const nodes = root.descendants().reverse();
+                const links = root.links();
+
+                tree(root);
+
+                let left = root;
+                let right = root;
+                root.eachBefore(node => {
+                    if (node.x < left.x) left = node;
+                    if (node.x > right.x) right = node;
+                });
+
+                const height = right.x - left.x + marginTop + marginBottom;
+
+                const transition = svg.transition()
+                    .duration(duration)
+                    .attr("height", height)
+                    .attr("viewBox", [-marginLeft, left.x - marginTop, width, height])
+                    .tween("resize", window.ResizeObserver ? null : () => () => svg.dispatch("toggle"));
+
+                const node = gNode.selectAll("g")
+                    .data(nodes, d => d.id);
+
+                const nodeEnter = node.enter().append("g")
+                    .attr("transform", d => `translate(${source.y0},${source.x0})`)
+                    .attr("fill-opacity", 0)
+                    .attr("stroke-opacity", 0)
+                    .on("click", (event, d) => {
+                        d.children = d.children ? null : d._children;
+                        update(event, d);
+                    });
+
+                nodeEnter.append("circle")
+                    .attr("r", 3)
+                    .attr("fill", d => d._children ? "#667eea" : "#999")
+                    .attr("stroke-width", 10);
+
+                nodeEnter.append("text")
+                    .attr("dy", "0.31em")
+                    .attr("x", d => d._children ? -8 : 8)
+                    .attr("text-anchor", d => d._children ? "end" : "start")
+                    .text(d => d.data.name)
+                    .attr("stroke-linejoin", "round")
+                    .attr("stroke-width", 3)
+                    .attr("stroke", "white")
+                    .attr("paint-order", "stroke");
+
+                const nodeUpdate = node.merge(nodeEnter).transition(transition)
+                    .attr("transform", d => `translate(${d.y},${d.x})`)
+                    .attr("fill-opacity", 1)
+                    .attr("stroke-opacity", 1);
+
+                const nodeExit = node.exit().transition(transition).remove()
+                    .attr("transform", d => `translate(${source.y},${source.x})`)
+                    .attr("fill-opacity", 0)
+                    .attr("stroke-opacity", 0);
+
+                const link = gLink.selectAll("path")
+                    .data(links, d => d.target.id);
+
+                const linkEnter = link.enter().append("path")
+                    .attr("d", d => {
+                        const o = {x: source.x0, y: source.y0};
+                        return diagonal({source: o, target: o});
+                    });
+
+                link.merge(linkEnter).transition(transition)
+                    .attr("d", diagonal);
+
+                link.exit().transition(transition).remove()
+                    .attr("d", d => {
+                        const o = {x: source.x, y: source.y};
+                        return diagonal({source: o, target: o});
+                    });
+
+                root.eachBefore(d => {
+                    d.x0 = d.x;
+                    d.y0 = d.y;
+                });
+            }
+
+            root.x0 = dy / 2;
+            root.y0 = 0;
+            root.descendants().forEach((d, i) => {
+                d.id = i;
+                d._children = d.children;
+                if (d.depth && d.data.name.length !== 7) d.children = null;
+            });
+
+            update(null, root);
+
+            return svg.node();
+        }
+    </script>
+</body>
+</html>

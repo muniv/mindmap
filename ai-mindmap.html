@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 언어모델 마인드맵 생성기</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 30px;
+            width: 100%;
+            max-width: 1400px;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .ai-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-left: 10px;
+        }
+
+        .input-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .ai-button {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .mock-button {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .examples {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .example-btn {
+            padding: 8px 15px;
+            background: #f0f0f0;
+            color: #666;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .example-btn:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        #mindmap {
+            background: #fafafa;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 600px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+            position: relative;
+        }
+
+        .loading {
+            text-align: center;
+            color: #999;
+        }
+
+        .loading-ai {
+            text-align: center;
+            color: #667eea;
+        }
+
+        .loading-ai h3 {
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        .ai-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid;
+            border-top-color: #f093fb;
+            animation: spin 0.8s linear infinite, colorchange 2s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes colorchange {
+            0% { border-top-color: #f093fb; }
+            50% { border-top-color: #f5576c; }
+            100% { border-top-color: #f093fb; }
+        }
+
+        .node text {
+            font-size: 12px;
+        }
+
+        .node circle {
+            transition: r 0.3s, fill 0.3s;
+        }
+
+        .node:hover circle {
+            r: 5;
+            fill: #f093fb !important;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f8f8;
+            border-radius: 10px;
+            color: #666;
+            text-align: center;
+        }
+
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            display: block;
+        }
+
+        .api-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.9);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #666;
+            display: none;
+        }
+
+        .api-info.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 AI 언어모델 마인드맵 생성기 <span class="ai-badge">AI Powered</span></h1>
+        <p class="subtitle">GPT/Claude API를 활용한 실시간 마인드맵 생성</p>
+        
+        <div class="examples">
+            <button class="example-btn" onclick="setExample('머신러닝 파이프라인')">머신러닝 파이프라인</button>
+            <button class="example-btn" onclick="setExample('React 프레임워크')">React 프레임워크</button>
+            <button class="example-btn" onclick="setExample('블록체인 기술')">블록체인 기술</button>
+            <button class="example-btn" onclick="setExample('마이크로서비스 아키텍처')">마이크로서비스</button>
+            <button class="example-btn" onclick="setExample('딥러닝 최적화')">딥러닝 최적화</button>
+            <button class="example-btn" onclick="setExample('클라우드 네이티브')">클라우드 네이티브</button>
+            <button class="example-btn" onclick="setExample('데이터 파이프라인')">데이터 파이프라인</button>
+            <button class="example-btn" onclick="setExample('DevOps 문화')">DevOps 문화</button>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="keyword" placeholder="AI가 분석할 주제를 입력하세요 (예: 머신러닝 파이프라인, React 프레임워크)" />
+            <div class="button-group">
+                <button class="ai-button" onclick="generateWithAI()">🤖 AI로 생성</button>
+                <button class="mock-button" onclick="generateMockAI()">💡 모의 AI 생성</button>
+                <button onclick="generateLocal()">📁 로컬 생성</button>
+            </div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div id="mindmap">
+            <div class="api-info" id="apiInfo"></div>
+            <div class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>마인드맵을 생성하고 있습니다...</p>
+            </div>
+        </div>
+
+        <div class="instructions">
+            🤖 <strong>AI로 생성</strong>: OpenAI/Claude API를 사용한 실제 AI 생성 (API 키 필요)<br>
+            💡 <strong>모의 AI 생성</strong>: API 키 없이 AI 생성을 시뮬레이션<br>
+            📁 <strong>로컬 생성</strong>: 사전 정의된 템플릿 사용<br><br>
+            💡 노드를 클릭하면 하위 항목을 펼치거나 접을 수 있습니다 | Alt 키를 누른 상태로 클릭하면 천천히 애니메이션됩니다
+        </div>
+    </div>
+
+    <script>
+        function setExample(keyword) {
+            document.getElementById('keyword').value = keyword;
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            setTimeout(() => {
+                statusDiv.className = 'status';
+            }, 5000);
+        }
+
+        function showAPIInfo(provider) {
+            const apiInfo = document.getElementById('apiInfo');
+            if (apiInfo) {
+                apiInfo.textContent = `Generated by: ${provider}`;
+                apiInfo.className = 'api-info show';
+                setTimeout(() => {
+                    apiInfo.className = 'api-info';
+                }, 5000);
+            }
+        }
+
+        async function generateWithAI() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) {
+                alert('키워드를 입력해주세요!');
+                return;
+            }
+
+            const mindmapContainer = document.getElementById('mindmap');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading-ai';
+            loadingDiv.innerHTML = `
+                <h3>🤖 AI가 "${keyword}"를 분석 중입니다...</h3>
+                <div class="spinner ai-spinner"></div>
+                <p>언어모델이 최적의 마인드맵 구조를 생성하고 있습니다...</p>
+            `;
+            
+            mindmapContainer.innerHTML = '';
+            mindmapContainer.appendChild(loadingDiv);
+
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        keyword,
+                        useAI: true,
+                        aiProvider: 'openai'
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('API 응답 실패');
+                }
+
+                const data = await response.json();
+                console.log('받은 데이터:', data);
+                
+                mindmapContainer.innerHTML = '';
+                const chart = createMindmapChart(data);
+                mindmapContainer.appendChild(chart);
+                
+                showStatus('✨ AI가 성공적으로 마인드맵을 생성했습니다!', 'success');
+                showAPIInfo('OpenAI GPT');
+            } catch (error) {
+                console.error('API 에러:', error);
+                mindmapContainer.innerHTML = `
+                    <div style="text-align: center; color: #666;">
+                        <p style="color: red;">AI API 연결에 실패했습니다.</p>
+                        <p>.env 파일에 OPENAI_API_KEY를 설정하거나 모의 AI 생성을 사용해주세요.</p>
+                    </div>
+                `;
+                showStatus('API 키가 필요합니다. 모의 AI 생성 버튼을 사용해보세요.', 'error');
+            }
+        }
+
+        async function generateMockAI() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) {
+                alert('키워드를 입력해주세요!');
+                return;
+            }
+
+            const mindmapContainer = document.getElementById('mindmap');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading-ai';
+            loadingDiv.innerHTML = `
+                <h3>💡 모의 AI가 "${keyword}"를 분석 중입니다...</h3>
+                <div class="spinner ai-spinner"></div>
+                <p>동적 알고리즘으로 마인드맵을 생성하고 있습니다...</p>
+            `;
+            
+            mindmapContainer.innerHTML = '';
+            mindmapContainer.appendChild(loadingDiv);
+
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap/mock', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ keyword })
+                });
+
+                if (!response.ok) {
+                    throw new Error('서버 응답 실패');
+                }
+
+                const data = await response.json();
+                
+                mindmapContainer.innerHTML = '';
+                const chart = createMindmapChart(data);
+                mindmapContainer.appendChild(chart);
+                
+                showStatus('💡 모의 AI가 마인드맵을 생성했습니다!', 'info');
+                showAPIInfo('Mock AI Engine');
+            } catch (error) {
+                mindmapContainer.innerHTML = '<p style="color: red;">서버 연결에 실패했습니다. 서버를 실행해주세요.</p>';
+                showStatus('서버 연결 실패', 'error');
+            }
+        }
+
+        async function generateLocal() {
+            const keyword = document.getElementById('keyword').value.trim();
+            if (!keyword) {
+                alert('키워드를 입력해주세요!');
+                return;
+            }
+
+            const mindmapContainer = document.getElementById('mindmap');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div><p>로컬 템플릿을 로드하고 있습니다...</p>';
+            
+            mindmapContainer.innerHTML = '';
+            mindmapContainer.appendChild(loadingDiv);
+
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        keyword,
+                        useAI: false
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('서버 응답 실패');
+                }
+
+                const data = await response.json();
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+                
+                mindmapContainer.innerHTML = '';
+                const chart = createMindmapChart(data);
+                mindmapContainer.appendChild(chart);
+                
+                showStatus('📁 로컬 템플릿으로 마인드맵을 생성했습니다.', 'success');
+                showAPIInfo('Local Template');
+            } catch (error) {
+                mindmapContainer.innerHTML = '<p style="color: red;">서버 연결에 실패했습니다.</p>';
+                showStatus('서버 연결 실패', 'error');
+            }
+        }
+
+        function createMindmapChart(data) {
+            const width = 1200;
+            const marginTop = 20;
+            const marginRight = 120;
+            const marginBottom = 20;
+            const marginLeft = 120;
+
+            const root = d3.hierarchy(data);
+            const dx = 15;
+            const dy = (width - marginRight - marginLeft) / (1 + root.height);
+
+            const tree = d3.tree().nodeSize([dx, dy]);
+            const diagonal = d3.linkHorizontal().x(d => d.y).y(d => d.x);
+
+            const svg = d3.create("svg")
+                .attr("width", width)
+                .attr("height", dx)
+                .attr("viewBox", [-marginLeft, -marginTop, width, dx])
+                .attr("style", "max-width: 100%; height: auto; font: 12px sans-serif; user-select: none;");
+
+            const gradient = svg.append("defs")
+                .append("linearGradient")
+                .attr("id", "link-gradient")
+                .attr("gradientUnits", "userSpaceOnUse");
+
+            gradient.append("stop")
+                .attr("offset", "0%")
+                .attr("stop-color", "#667eea");
+
+            gradient.append("stop")
+                .attr("offset", "100%")
+                .attr("stop-color", "#764ba2");
+
+            const gLink = svg.append("g")
+                .attr("fill", "none")
+                .attr("stroke", "url(#link-gradient)")
+                .attr("stroke-opacity", 0.4)
+                .attr("stroke-width", 1.5);
+
+            const gNode = svg.append("g")
+                .attr("cursor", "pointer")
+                .attr("pointer-events", "all");
+
+            function update(event, source) {
+                const duration = event?.altKey ? 2500 : 250;
+                const nodes = root.descendants().reverse();
+                const links = root.links();
+
+                tree(root);
+
+                let left = root;
+                let right = root;
+                root.eachBefore(node => {
+                    if (node.x < left.x) left = node;
+                    if (node.x > right.x) right = node;
+                });
+
+                const height = right.x - left.x + marginTop + marginBottom;
+
+                const transition = svg.transition()
+                    .duration(duration)
+                    .attr("height", height)
+                    .attr("viewBox", [-marginLeft, left.x - marginTop, width, height])
+                    .tween("resize", window.ResizeObserver ? null : () => () => svg.dispatch("toggle"));
+
+                const node = gNode.selectAll("g")
+                    .data(nodes, d => d.id);
+
+                const nodeEnter = node.enter().append("g")
+                    .attr("transform", d => `translate(${source.y0},${source.x0})`)
+                    .attr("fill-opacity", 0)
+                    .attr("stroke-opacity", 0)
+                    .on("click", (event, d) => {
+                        d.children = d.children ? null : d._children;
+                        update(event, d);
+                    });
+
+                nodeEnter.append("circle")
+                    .attr("r", 3)
+                    .attr("fill", d => {
+                        if (d.depth === 0) return "#f093fb";
+                        if (d.depth === 1) return "#667eea";
+                        return d._children ? "#764ba2" : "#999";
+                    })
+                    .attr("stroke-width", 10);
+
+                nodeEnter.append("text")
+                    .attr("dy", "0.31em")
+                    .attr("x", d => d._children ? -8 : 8)
+                    .attr("text-anchor", d => d._children ? "end" : "start")
+                    .text(d => d.data.name)
+                    .style("font-weight", d => d.depth === 0 ? "bold" : "normal")
+                    .attr("stroke-linejoin", "round")
+                    .attr("stroke-width", 3)
+                    .attr("stroke", "white")
+                    .attr("paint-order", "stroke");
+
+                const nodeUpdate = node.merge(nodeEnter).transition(transition)
+                    .attr("transform", d => `translate(${d.y},${d.x})`)
+                    .attr("fill-opacity", 1)
+                    .attr("stroke-opacity", 1);
+
+                const nodeExit = node.exit().transition(transition).remove()
+                    .attr("transform", d => `translate(${source.y},${source.x})`)
+                    .attr("fill-opacity", 0)
+                    .attr("stroke-opacity", 0);
+
+                const link = gLink.selectAll("path")
+                    .data(links, d => d.target.id);
+
+                const linkEnter = link.enter().append("path")
+                    .attr("d", d => {
+                        const o = {x: source.x0, y: source.y0};
+                        return diagonal({source: o, target: o});
+                    });
+
+                link.merge(linkEnter).transition(transition)
+                    .attr("d", diagonal);
+
+                link.exit().transition(transition).remove()
+                    .attr("d", d => {
+                        const o = {x: source.x, y: source.y};
+                        return diagonal({source: o, target: o});
+                    });
+
+                root.eachBefore(d => {
+                    d.x0 = d.x;
+                    d.y0 = d.y;
+                });
+            }
+
+            root.x0 = dy / 2;
+            root.y0 = 0;
+            root.descendants().forEach((d, i) => {
+                d.id = i;
+                d._children = d.children;
+                if (d.depth && d.data.name.length !== 7) d.children = null;
+            });
+
+            update(null, root);
+
+            return svg.node();
+        }
+    </script>
+</body>
+</html>

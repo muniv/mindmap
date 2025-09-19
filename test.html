@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>API 연결 테스트</title>
+</head>
+<body>
+    <h1>API 테스트</h1>
+    <button onclick="testAPI()">API 테스트</button>
+    <button onclick="testMockAPI()">Mock API 테스트</button>
+    <pre id="result"></pre>
+
+    <script>
+        async function testAPI() {
+            const result = document.getElementById('result');
+            result.textContent = 'API 호출 중...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        keyword: '테스트',
+                        useAI: true,
+                        aiProvider: 'openai'
+                    })
+                });
+                
+                const data = await response.json();
+                result.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                result.textContent = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testMockAPI() {
+            const result = document.getElementById('result');
+            result.textContent = 'Mock API 호출 중...';
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/mindmap/mock', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        keyword: '테스트'
+                    })
+                });
+                
+                const data = await response.json();
+                result.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                result.textContent = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
